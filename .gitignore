@@ -1,0 +1,6 @@
+# Visual Studio cache: locked while VS is open, never commit it
+.vs/
+
+# Windows clutter
+Thumbs.db
+desktop.ini
