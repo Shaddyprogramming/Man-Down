@@ -27,6 +27,8 @@ static ActivityMeter     s_activity;
 static volatile uint32_t s_samples  = 0;
 static volatile uint32_t s_timeouts = 0;
 static volatile uint32_t s_errors   = 0;
+static volatile uint32_t s_fresh    = 0;   // pushed since the last (re)start
+static volatile uint16_t s_settle   = 0;   // readings still to drop after a (re)start
 
 static void IRAM_ATTR on_data_ready() {
     BaseType_t woken = pdFALSE;
@@ -40,6 +42,8 @@ bool init(TwoWire& wire) {
     pinMode(ct::PIN_IMU_INT, INPUT);
     const bool ok = s_mpu.begin(wire, ct::IMU_ADDR);
     tag::g_shared.imu_ok.store(ok);
+    s_settle = ct::IMU_SETTLE_SAMPLES;
+    s_fresh = 0;
     attachInterrupt(digitalPinToInterrupt(ct::PIN_IMU_INT), on_data_ready, RISING);
     return ok;
 }
@@ -47,6 +51,7 @@ bool init(TwoWire& wire) {
 uint32_t samples_read() { return s_samples; }
 uint32_t int_timeouts() { return s_timeouts; }
 uint32_t read_errors()  { return s_errors; }
+uint32_t fresh_samples() { return s_fresh; }
 
 void task(void*) {
     uint16_t since_infer = 0;
@@ -64,6 +69,8 @@ void task(void*) {
                      (unsigned long)ct::IMU_INT_TIMEOUT_MS);
                 const bool ok = s_mpu.begin(*s_wire, ct::IMU_ADDR);
                 tag::g_shared.imu_ok.store(ok);
+                s_settle = ct::IMU_SETTLE_SAMPLES;   // the old samples and the new ones must not share a window
+                s_fresh = 0;
             }
             continue;
         }
@@ -73,9 +80,14 @@ void task(void*) {
             s_errors = s_errors + 1;
             continue;
         }
+        if (s_settle) {   // start-up readings: drop them
+            s_settle = s_settle - 1;
+            continue;
+        }
         s.t_ms = millis();
         g_imu_ring.push(s);
         s_samples = s_samples + 1;
+        s_fresh = s_fresh + 1;
         tag::g_shared.imu_ok.store(true);
 
         s_activity.add(s.raw);

@@ -56,6 +56,10 @@ inline constexpr uint16_t INFER_STRIDE      = 5;      // 0.2 s between inference
 inline constexpr uint16_t ACTIVITY_SAMPLES  = 25;     // 1 s for activity_mg (std-dev of |a|)
 inline constexpr uint32_t IMU_INT_TIMEOUT_MS = 250;   // no data-ready => re-init the IMU
 inline constexpr uint32_t IMU_REINIT_BACKOFF_MS = 1000;
+// Readings dropped after every IMU (re)start: the first ones are zeros and the
+// 10 Hz filter is still settling. 0 g then 1 g looks exactly like free fall +
+// impact, so a window holding them triggered a false fall right after power-on.
+inline constexpr uint16_t IMU_SETTLE_SAMPLES = 25;   // 1 s
 
 // Axis mapping sensor -> network input:
 //   out[i] = AXIS_SIGN[i] * raw[AXIS_SRC[i]],  order ax ay az gx gy gz

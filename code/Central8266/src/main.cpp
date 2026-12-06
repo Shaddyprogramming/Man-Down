@@ -27,20 +27,34 @@
 #include "identity.h"
 #include "log.h"
 #include "ui/lcd_view.h"
-#include "ui/oled_view.h"
 
 namespace cr = cfg::rx;
 static const char* MOD = "BOOT";
 
 static LcdView     s_lcd;
-static OledView    s_oled;
-static TextView*   s_view = nullptr;   // whichever screen answered
+static TextView*   s_view = nullptr;   // the LCD, if it answered
 static ButtonLogic s_button;
 static uint32_t    s_last_stats = 0;
 static uint32_t    s_slow_loops = 0;
 static uint32_t    s_max_loop_us = 0;
 
 static bool button_raw() { return digitalRead(cr::PIN_BUTTON) == LOW; }
+
+// Wiring check: prints every debounced level change of the button pin with
+// its own millis() debounce, independent of ButtonLogic.
+static bool     s_pin_level = false;   // debounced: true = LOW = pressed
+static bool     s_pin_cand  = false;
+static uint32_t s_pin_since = 0;
+static void watch_button_pin(uint32_t now) {
+    const bool raw = button_raw();
+    if (raw != s_pin_cand) {
+        s_pin_cand  = raw;
+        s_pin_since = now;
+    } else if (raw != s_pin_level && now - s_pin_since >= cr::BUTTON_DEBOUNCE_MS) {
+        s_pin_level = raw;
+        LOGI(MOD, "button pin D7 %s", raw ? "LOW = pressed" : "HIGH = released");
+    }
+}
 
 void setup() {
     // 1. Buzzer silent before anything else.
@@ -61,13 +75,16 @@ void setup() {
     pinMode(cr::PIN_BUTTON, INPUT_PULLUP);
 
     // 2. LCD, ESP-NOW and the central peer.
-    if (s_oled.begin()) s_view = &s_oled;        // OLED first (0x3C / 0x3D) ...
-    else if (s_lcd.begin()) s_view = &s_lcd;     // ... then the 16x2 LCD (0x27 / 0x3F)
-    else LOGE(MOD, "no screen on I2C (OLED 0x3C/0x3D, LCD 0x27/0x3F): run tools/i2c_scan");
+    // LCD only (the OLED driver is left out of the build: see platformio.ini)
+    if (s_lcd.begin()) s_view = &s_lcd;
+    else LOGE(MOD, "no LCD on I2C (0x27/0x3F): the central works without a screen");
     if (s_view) s_view->show_now("Conectare...", "");
     const uint32_t now = millis();
     app::begin(s_view, now);
     s_button.begin(button_raw(), now, cr::BUTTON_DEBOUNCE_MS, cr::LONG_PRESS_MS);
+    s_pin_level = s_pin_cand = button_raw();
+    s_pin_since = now;
+    LOGI(MOD, "button pin D7 at boot: %s", s_pin_level ? "LOW (pressed? check the wiring)" : "HIGH (released, OK)");
 
     // 3. HELLO is sent by central_link::begin(); "Conectare..." stays until
     //    the first central heartbeat. 4. The central answers with retained
@@ -86,8 +103,13 @@ void loop() {
 
     central_link::poll(now);
 
+    watch_button_pin(now);
     const ButtonLogic::Event ev = s_button.update(button_raw(), now);
-    if (ev != ButtonLogic::NONE) app::on_button(ev, now);
+    if (ev != ButtonLogic::NONE) {
+        static const char* const EV_NAME[] = {"none", "PRESSED", "SHORT (vin)", "LONG (rezolvat)"};
+        LOGI(MOD, "button %s", EV_NAME[ev]);
+        app::on_button(ev, now);
+    }
 
     app::update(now);
     if (s_view) s_view->service(cr::LCD_MAX_OPS_PER_LOOP);

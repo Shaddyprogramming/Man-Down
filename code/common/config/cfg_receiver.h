@@ -17,7 +17,7 @@ namespace rx {
 // ------------------------------------------------------------------ pins
 inline constexpr int PIN_I2C_SDA = 4;    // D2
 inline constexpr int PIN_I2C_SCL = 5;    // D1
-inline constexpr int PIN_BUZZER  = 14;   // D5. Write the silent level first thing.
+inline constexpr int PIN_BUZZER  = 2;    // D4 (GPIO2: must be HIGH at boot = silent level). Write the silent level first thing.
 // 3-pin buzzer modules with a transistor usually sound on LOW ("low level
 // trigger"); a bare 2-pin active buzzer (D5 -> buzzer -> GND) sounds on HIGH.
 // Buzzer silent when the LED blinks for an alarm -> flip this.

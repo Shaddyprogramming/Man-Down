@@ -22,5 +22,8 @@ void task(void* arg);
 uint32_t samples_read();
 uint32_t int_timeouts();
 uint32_t read_errors();
+// Samples stored since the IMU last (re)started and settled. The fall model
+// only runs on a window made entirely of these.
+uint32_t fresh_samples();
 
 }  // namespace imu

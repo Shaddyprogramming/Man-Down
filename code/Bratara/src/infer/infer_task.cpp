@@ -10,6 +10,7 @@
 #include "config.h"
 #include "decision.h"
 #include "detection_store.h"
+#include "imu/imu_task.h"
 #include "imu/sample_ring.h"
 #include "log.h"
 #include "model/model.h"
@@ -41,7 +42,8 @@ void task(void*) {
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         if (tag::g_shared.stream_mode.load() || !tag::g_shared.model_ok.load()) continue;
-        if (!g_imu_ring.copy_last(s_raw, ct::WINDOW_SAMPLES)) continue;   // < 2 s since boot
+        if (imu::fresh_samples() < ct::WINDOW_SAMPLES) continue;   // window must not hold start-up readings
+        if (!g_imu_ring.copy_last(s_raw, ct::WINDOW_SAMPLES)) continue;
 
         for (uint16_t i = 0; i < ct::WINDOW_SAMPLES; ++i) prep::raw_to_physical(s_raw[i].raw, s_win[i]);
 
