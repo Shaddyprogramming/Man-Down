@@ -52,7 +52,7 @@ static void watch_button_pin(uint32_t now) {
         s_pin_since = now;
     } else if (raw != s_pin_level && now - s_pin_since >= cr::BUTTON_DEBOUNCE_MS) {
         s_pin_level = raw;
-        LOGI(MOD, "button pin D7 %s", raw ? "LOW = pressed" : "HIGH = released");
+        LOGI(MOD, "button pin D3 %s", raw ? "LOW = pressed" : "HIGH = released");
     }
 }
 
@@ -84,7 +84,7 @@ void setup() {
     s_button.begin(button_raw(), now, cr::BUTTON_DEBOUNCE_MS, cr::LONG_PRESS_MS);
     s_pin_level = s_pin_cand = button_raw();
     s_pin_since = now;
-    LOGI(MOD, "button pin D7 at boot: %s", s_pin_level ? "LOW (pressed? check the wiring)" : "HIGH (released, OK)");
+    LOGI(MOD, "button pin D3 at boot: %s", s_pin_level ? "LOW (pressed? check the wiring)" : "HIGH (released, OK)");
 
     // 3. HELLO is sent by central_link::begin(); "Conectare..." stays until
     //    the first central heartbeat. 4. The central answers with retained

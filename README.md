@@ -11,7 +11,6 @@
 | Name | Role |
 |---|---|
 | Albert-Francisc Nagy | Business and partnerships |
-| Răzvan-Cristian Coș | Product |
 | David Kiss | Electronics and firmware |
 | Filip Axente | Industrial design |
 | Mihail Iustin Bujor | Sales |

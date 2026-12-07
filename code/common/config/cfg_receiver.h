@@ -17,13 +17,13 @@ namespace rx {
 // ------------------------------------------------------------------ pins
 inline constexpr int PIN_I2C_SDA = 4;    // D2
 inline constexpr int PIN_I2C_SCL = 5;    // D1
-inline constexpr int PIN_BUZZER  = 2;    // D4 (GPIO2: must be HIGH at boot = silent level). Write the silent level first thing.
+inline constexpr int PIN_BUZZER  = 2;    // D4. Buzzer + to 3V3, - to D4: D4 HIGH (silent) is what the ESP8266 needs to boot
 // 3-pin buzzer modules with a transistor usually sound on LOW ("low level
 // trigger"); a bare 2-pin active buzzer (D5 -> buzzer -> GND) sounds on HIGH.
 // Buzzer silent when the LED blinks for an alarm -> flip this.
-inline constexpr bool BUZZER_ACTIVE_LOW = true;
-inline constexpr int PIN_LED     = 12;   // D6, active HIGH. The only LED (D0 is free now)
-inline constexpr int PIN_BUTTON  = 13;   // D7 to GND, INPUT_PULLUP
+inline constexpr bool BUZZER_ACTIVE_LOW = true;    // sounds when D4 is pulled LOW
+inline constexpr int PIN_LED     = 16;   // D0, active HIGH: the red LED is wired here
+inline constexpr int PIN_BUTTON  = 0;    // D3 to GND, INPUT_PULLUP (do not hold it while powering on: that starts flash mode)
 
 // ------------------------------------------------------------------ serial
 inline constexpr uint32_t SERIAL_BAUD = 115200;

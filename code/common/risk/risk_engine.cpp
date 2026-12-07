@@ -87,7 +87,7 @@ void RiskEngine::restore(uint8_t tag, uint16_t event_id, uint8_t level, uint8_t 
     t->delivered = delivered;
     t->notified = delivered;
     t->alarm_sent = true;          // escalation timer restarts from now
-    if (level == R2_WARNING && (cause & REASON_CAUSE_MASK) == REASON_FALL) {
+    if ((cause & REASON_CAUSE_MASK) == REASON_FALL) {
         t->imm_active = true;      // re-check immobility with fresh heartbeats
         t->imm_t0 = now;
     }
@@ -242,8 +242,9 @@ void RiskEngine::on_fall(uint8_t tag, const PayloadFall& f, uint32_t t_event, ui
 
     char note[48];
     snprintf(note, sizeof(note), "zona %s%s", zone_or_dash(f.zone), f.worn ? "" : "; worn=0: bratara cazuta?");
-    io_.log(tag, f.event_id, "FALL", R2_WARNING, f.p_fall, f.peak_mg, f.worn, t->bpm, note);
-    start_event(*t, f.event_id, R2_WARNING, REASON_FALL, f.zone, t_event, now);
+    // Demo setting: every alarm is R3 (loudest) from the start.
+    io_.log(tag, f.event_id, "FALL", R3_CRITICAL, f.p_fall, f.peak_mg, f.worn, t->bpm, note);
+    start_event(*t, f.event_id, R3_CRITICAL, REASON_FALL, f.zone, t_event, now);
     if (!f.worn) t->flags |= REASON_FLAG_NOT_WORN;
 
     t->imm_active = true;
@@ -257,7 +258,7 @@ void RiskEngine::on_fall(uint8_t tag, const PayloadFall& f, uint32_t t_event, ui
     t->last_fall_event = f.event_id;
     t->last_fall_zone = f.zone;
 
-    LOGI(MOD, "TAG%u FALL event %u (p=%u peak=%u mg worn=%u zone %s, %lu ms old): ALARM R2, immobility check %lu s",
+    LOGI(MOD, "TAG%u FALL event %u (p=%u peak=%u mg worn=%u zone %s, %lu ms old): ALARM R3, immobility check %lu s",
          tag, f.event_id, f.p_fall, f.peak_mg, f.worn, zone_or_dash(f.zone), (unsigned long)(now - t_event),
          (unsigned long)(cc::IMMOBILITY_WINDOW_MS / 1000));
     io_.expect_imu(tag, f.event_id);
@@ -303,17 +304,16 @@ void RiskEngine::on_scream(uint8_t tag, const PayloadScream& s, uint32_t now) {
     const uint8_t zone = s.zone != ZONE_UNKNOWN ? s.zone : t->zone_now;
     char note[32];
     snprintf(note, sizeof(note), "p=%.2f zona %s", s.p_scream / 255.0, zone_or_dash(zone));
-    io_.log(tag, s.event_id, "TIPAT", (t->active && t->level >= R2_WARNING) ? R3_CRITICAL : R1_INFO, s.p_scream, 0,
+    io_.log(tag, s.event_id, "TIPAT", R3_CRITICAL, s.p_scream, 0,
             t->worn, t->bpm, note);
     if (t->active && t->level >= R2_WARNING) {   // fall + scream (or SOS + scream): R3
         if (t->zone_event == ZONE_UNKNOWN) t->zone_event = zone;
         raise(*t, R3_CRITICAL, REASON_SCREAM, "scream with the fall", now);
         return;
     }
-    if (t->active) io_.cancel_alarm(t->event_id);   // an earlier scream (R1): this one replaces it
-    start_event(*t, s.event_id, R1_INFO, REASON_SCREAM, zone, now, now);
-    LOGW(MOD, "TAG%u SCREAM event %u (p=%.2f): R1 info for %lu s", tag, s.event_id, s.p_scream / 255.0,
-         (unsigned long)(cc::SCREAM_INFO_MS / 1000));
+    if (t->active) io_.cancel_alarm(t->event_id);
+    start_event(*t, s.event_id, R3_CRITICAL, REASON_SCREAM, zone, now, now);   // scream alone: full alarm too
+    LOGW(MOD, "TAG%u SCREAM event %u (p=%.2f): ALARM R3", tag, s.event_id, s.p_scream / 255.0);
     send_alarm(*t, now);
     publish_state(*t, now);
     io_.persist(*t);
